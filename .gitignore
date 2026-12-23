@@ -1,0 +1,15 @@
+# Серверная часть с кассой и секретами живёт отдельно и сюда не попадает
+server/
+*.env
+*.db
+*.db-wal
+*.db-shm
+
+# Служебное
+node_modules/
+Thumbs.db
+desktop.ini
+
+# Служебное для загрузки
+push.cmd
+push-log.txt

@@ -1,0 +1,15 @@
+Звуки сайта — источники и лицензии (23.12.2026). Файлы обрезаны и пережаты под игру.
+
+roulette-roll.mp3 — шум колеса, пока шарик на ободе (первые 4,2 с, затухание)
+  Freesound, poenia «Casino_RouletteSound_wheel», https://freesound.org/people/poenia/sounds/709624/
+  Лицензия CC0 (общественное достояние) — без условий.
+
+roulette-ball.mp3 — шарик скачет по карманам и падает (3,2 с)
+  Mixkit «Casino Roulette ball» (№1987), https://mixkit.co/free-sound-effects/roulette/
+  Лицензия Mixkit Sound Effects Free — проверена 23.12.2026 на https://mixkit.co/license/#sfxFree :
+  коммерческие проекты и видеоигры можно, автора указывать не нужно; нельзя распространять файл
+  отдельно, как сток или шаблон, и регистрировать как свой. Здесь звук — часть игры, это разрешено.
+
+chip.mp3 — щелчок фишки (0,32 с)
+  Freesound, SilverDubloons «clatter10», https://freesound.org/people/SilverDubloons/sounds/817567/
+  Лицензия CC0 — без условий.
