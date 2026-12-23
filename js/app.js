@@ -40,6 +40,8 @@
       if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
       else localStorage.removeItem(SESSION_KEY);
     } catch (error) { /* приватный режим */ }
+    // Вошёл или вышел — у игрока своё обращение в поддержку.
+    if (window.Support) Support.identityChanged();
   }
 
   function loadSession() {
@@ -764,6 +766,7 @@
     renderHeader();
     if (Engine.mode === 'server') await Wallet.refresh();
     route();
+    if (window.Support) Support.start(Engine.mode);
   });
 
   window.Casino = { showAuth, showCashier, showFairness, route, renderHeader, saveSession };

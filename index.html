@@ -42,6 +42,8 @@
     <symbol id="i-spin" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 4.5v3.9h-3.9"/></symbol>
     <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5"/></symbol>
     <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1.2-3.6 3.8-5.5 7-5.5s5.8 1.9 7 5.5"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5.5 5h13A1.5 1.5 0 0 1 20 6.5v8.5a1.5 1.5 0 0 1-1.5 1.5H11l-4.5 3.5v-3.5h-1A1.5 1.5 0 0 1 4 15V6.5A1.5 1.5 0 0 1 5.5 5z"/><path d="M8 9.5h8M8 12.5h5"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h12.5"/><path d="m12.5 6.5 5.5 5.5-5.5 5.5"/></symbol>
   </svg>
 
   <header class="topbar">
@@ -68,6 +70,10 @@
       <button class="btn ghost small fair-btn" id="fairButton" type="button">
         <svg class="icon"><use href="#i-seal"/></svg>Честность
       </button>
+      <button class="btn ghost small support-btn" id="supportButton" type="button" data-support-launcher
+              data-support-label="Поддержка" aria-label="Поддержка" aria-controls="supportPanel" aria-expanded="false">
+        <svg class="icon"><use href="#i-chat"/></svg><span class="label">Поддержка</span>
+      </button>
       <button class="btn ghost small icon-btn" id="settingsButton" type="button" aria-label="Настройки">
         <svg class="icon"><use href="#i-gear"/></svg>
       </button>
@@ -85,6 +91,8 @@
     <button class="tab-item" data-action="games" type="button"><svg class="icon"><use href="#i-games"/></svg>Игры</button>
     <button class="tab-item" data-action="cashier" type="button"><svg class="icon"><use href="#i-cash"/></svg>Касса</button>
     <button class="tab-item" data-action="fair" type="button"><svg class="icon"><use href="#i-seal"/></svg>Честность</button>
+    <button class="tab-item" data-action="support" type="button" data-support-launcher data-support-label="Помощь"
+            aria-controls="supportPanel" aria-expanded="false"><svg class="icon"><use href="#i-chat"/></svg>Помощь</button>
   </nav>
 
   <footer class="footer">
@@ -119,6 +127,7 @@
 
   <script src="js/rules.js"></script>
   <script src="js/club.js"></script>
+  <script src="js/support.js"></script>
   <script src="js/app.js"></script>
   <script>
     // Установка как приложение: офлайн-оболочка работает только по https и на localhost.
