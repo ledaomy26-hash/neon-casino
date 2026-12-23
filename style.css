@@ -1075,7 +1075,7 @@ main {
 
 .roulette-board {
   display: grid;
-  grid-template-columns: minmax(220px, clamp(220px, calc(100dvh - 400px), 330px)) minmax(0, 1fr);
+  grid-template-columns: minmax(260px, clamp(260px, calc(100dvh - 300px), 420px)) minmax(0, 1fr);
   gap: 22px;
   align-items: center;
 }
@@ -1088,7 +1088,23 @@ main {
   place-items: center;
   perspective: 900px;
   perspective-origin: 50% 20%;
+  transform-origin: 50% 50%;
+  transition: transform 0.65s var(--ease-out);
 }
+.wheel-wrap.spotlight { z-index: 56; }
+.wheel-wrap.spotlight .wheel-canvas { transform: rotateX(38deg); transition: transform 0.65s var(--ease-out); }
+
+/* Затемнение стола, пока колесо выехало вперёд */
+.wheel-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: radial-gradient(ellipse at 50% 46%, rgba(12, 28, 20, 0.55), rgba(3, 5, 4, 0.9) 70%);
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  pointer-events: none;
+}
+.wheel-backdrop.on { opacity: 1; }
 .wheel-wrap::before {
   content: '';
   position: absolute;
@@ -1101,7 +1117,11 @@ main {
   filter: blur(6px);
 }
 .wheel-canvas {
-  position: relative;
+  /* Холст квадратный, но в наклоне виден ниже: место на странице занимает только
+     видимая часть (высота блока — 0,82 ширины), холст выступает по краям. */
+  position: absolute;
+  left: 0;
+  top: -15%;
   width: 100%;
   aspect-ratio: 1 / 1;
   display: block;
@@ -1109,6 +1129,7 @@ main {
   transform: rotateX(34deg);
   transform-origin: 50% 55%;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+  transition: transform 0.65s var(--ease-out);
 }
 
 /* Табличка с выпавшим числом — появляется, когда шарик уже лёг. */
@@ -2164,7 +2185,7 @@ main {
   .hero { grid-template-columns: 1fr; }
   .receipt-wrap { justify-self: start; }
   .roulette-board { grid-template-columns: 1fr; }
-  .wheel-wrap { width: min(300px, 80vw); margin: 0 auto; }
+  .wheel-wrap { width: min(400px, 84vw); margin: 0 auto; }
   .lobby-side { grid-template-columns: 1fr; }
   .slot-hud { grid-template-columns: 1fr auto; }
   .slot-hud .slot-side { grid-column: 1 / -1; justify-self: stretch; }
@@ -2220,7 +2241,18 @@ main {
 
   .roulette-stage { padding: 10px; border-width: 4px; gap: 6px; }
   /* Колесо на телефоне меньше, а три кнопки — в один ряд: главное действие в экране. */
-  .wheel-wrap { width: min(180px, 48vw); }
+  .wheel-wrap { width: min(330px, 86vw); }
+  /* Пульт рулетки на телефоне прилипает к низу экрана: кнопка «Запустить шарик»
+     всегда под пальцем, стол прокручивается под ним. */
+  .roulette .controls {
+    position: sticky;
+    bottom: calc(62px + env(safe-area-inset-bottom));
+    z-index: 30;
+    background: var(--cage);
+    box-shadow: 0 -12px 24px -10px rgba(0, 0, 0, 0.9);
+    gap: 8px;
+  }
+  .roulette .bet-head, .roulette .bet-tools { display: none; }
   .wheel-result { font-size: 22px; }
   .roulette .control-buttons { flex-wrap: nowrap; gap: 6px; }
   .roulette .control-buttons .btn { flex: 1 1 0; padding: 12px 6px; font-size: 13px; }

@@ -457,10 +457,13 @@ const UI = (() => {
     host.appendChild(node);
     sound.stamp();
     // Удар штампа: стол чуть проседает и сразу возвращается — коротко, без тряски.
-    host.classList.remove('thud');
-    void host.offsetWidth;
-    host.classList.add('thud');
-    setTimeout(() => host.classList.remove('thud'), 280);
+    // У выехавшего колеса рулетки свой transform — его не трогаем.
+    if (!host.classList.contains('spotlight')) {
+      host.classList.remove('thud');
+      void host.offsetWidth;
+      host.classList.add('thud');
+      setTimeout(() => host.classList.remove('thud'), 280);
+    }
     // Там, где штамп закрывал бы сам выигрыш (барабаны слота), он уходит сам.
     if (settings.fadeAfter) {
       setTimeout(() => node.classList.add('stamp-out'), settings.fadeAfter);

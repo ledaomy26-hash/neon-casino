@@ -146,6 +146,42 @@
       for (const node of numberNodes.values()) node.classList.remove('dolly');
     }
 
+    /* ---------- колесо выезжает вперёд на время вращения ---------- */
+
+    // Как у живых столов: нажали «Запустить шарик» — колесо крупно в центре экрана,
+    // стол затемнён; шарик лёг — колесо возвращается на место.
+    let backdrop = null;
+
+    function spotlightIn() {
+      const rect = wheelWrap.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const phone = vw <= 720;
+      const widest = phone ? vw - 16 : Math.min(vw * 0.62, 780);
+      const tallest = (vh - (phone ? 150 : 120)) / 0.82; // колесо в наклоне ниже, чем шире
+      const target = Math.min(widest, tallest);
+      const scale = Math.max(1, target / rect.width);
+      const dx = vw / 2 - (rect.left + rect.width / 2);
+      const dy = (phone ? vh * 0.44 : vh / 2 + 24) - (rect.top + rect.height / 2);
+      wheel.setResolution(rect.width * scale); // чёткая картинка на увеличении
+      backdrop = el('div', 'wheel-backdrop');
+      document.body.appendChild(backdrop);
+      UI.frame(() => { if (backdrop) backdrop.classList.add('on'); });
+      wheelWrap.classList.add('spotlight');
+      wheelWrap.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`;
+    }
+
+    function spotlightOut() {
+      wheelWrap.style.transform = '';
+      if (backdrop) {
+        const node = backdrop;
+        backdrop = null;
+        node.classList.remove('on');
+        setTimeout(() => node.remove(), 500);
+      }
+      setTimeout(() => wheelWrap.classList.remove('spotlight'), 650);
+    }
+
     /* ---------- ставки ---------- */
 
     function keyOf(bet) {
@@ -240,12 +276,14 @@
 
       // Числа со ставками «на число» обводятся на колесе.
       wheel.setMarks(bets.filter((bet) => bet.type === 'straight').map((bet) => bet.value));
+      spotlightIn();
 
       let round;
       try {
         round = await Engine.roulette.spin(bets, total);
       } catch (error) {
         toast(error.message || 'Раунд не состоялся', 'error');
+        spotlightOut();
         wheel.setMarks([]);
         busy = false;
         betPanel.setEnabled(true);
@@ -289,7 +327,12 @@
         UI.stamp(wheelWrap, { kind: 'lose', title: 'Мимо', note });
       }
 
-      await sleep(UI.fast() ? 600 : 1800);
+      // Итог виден крупно на выехавшем колесе, потом колесо уезжает на место,
+      // и на столе видно кольцо на числе и выигравшие фишки.
+      await sleep(UI.fast() ? 500 : 1500);
+      if (destroyed) return;
+      spotlightOut();
+      await sleep(UI.fast() ? 500 : 1300);
       if (destroyed) return;
       wheel.setMarks([]);
       for (const node of cellNodes.values()) node.classList.remove('hit');
@@ -351,6 +394,7 @@
         destroyed = true;
         unbindKey();
         if (sound.wheel) sound.wheel.stop();
+        if (backdrop) backdrop.remove();
         wheel.destroy();
         root.remove();
       },

@@ -51,8 +51,18 @@ const RouletteWheel = (() => {
 
     resize() {
       const rect = this.canvas.getBoundingClientRect();
-      const size = Math.max(220, Math.min(rect.width || 320, 460));
-      const ratio = window.devicePixelRatio || 1;
+      this.setResolution(Math.max(this.minResolution || 0, rect.width || 320));
+    }
+
+    /**
+     * Сколько точек рисовать. Холст рисуется в этом размере, а на экране
+     * сжимается до своего места — поэтому при увеличении колеса картинка
+     * остаётся чёткой, если заранее поднять разрешение.
+     */
+    setResolution(pixels) {
+      const size = Math.round(Math.max(220, Math.min(pixels, 1000)));
+      if (size === this.size) return;
+      const ratio = Math.min(2, window.devicePixelRatio || 1);
       this.canvas.width = size * ratio;
       this.canvas.height = size * ratio;
       this.context.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -103,29 +113,49 @@ const RouletteWheel = (() => {
       const trackOuter = outer * 0.99;
       const trackInner = outer * 0.80;   // жёлоб, по которому летит шарик
       const rimOuter = outer * 0.79;
-      const pocketOuter = outer * 0.74;  // внешний край карманов
+      const numberOuter = outer * 0.74;  // кольцо с числами
+      const pocketOuter = outer * 0.62;  // карманы — глубже, под числами
       const pocketInner = outer * 0.44;
       const hub = outer * 0.30;
 
       this.geometry = { trackInner, pocketOuter, pocketInner };
 
-      // Внешний обод
-      const rimGradient = context.createRadialGradient(0, 0, outer * 0.7, 0, 0, outer);
-      rimGradient.addColorStop(0, '#2a1c0f');
-      rimGradient.addColorStop(0.55, COLORS.rim);
-      rimGradient.addColorStop(0.85, COLORS.rimLight);
-      rimGradient.addColorStop(1, '#4a3418');
+      const ring = (r1, r2, fill) => {
+        context.beginPath();
+        context.arc(0, 0, r1, 0, TAU);
+        context.arc(0, 0, r2, 0, TAU, true);
+        context.fillStyle = fill;
+        context.fill();
+      };
+      const circle = (r, stroke, width) => {
+        context.beginPath();
+        context.arc(0, 0, r, 0, TAU);
+        context.strokeStyle = stroke;
+        context.lineWidth = width;
+        context.stroke();
+      };
+
+      // Деревянный обод: орех с годичными кольцами
+      const wood = context.createRadialGradient(0, 0, outer * 0.78, 0, 0, outer);
+      wood.addColorStop(0, '#1c120a');
+      wood.addColorStop(0.35, '#4a2c16');
+      wood.addColorStop(0.7, '#6b4122');
+      wood.addColorStop(0.92, '#3a2312');
+      wood.addColorStop(1, '#1a0f07');
       context.beginPath();
       context.arc(0, 0, outer, 0, TAU);
-      context.fillStyle = rimGradient;
+      context.fillStyle = wood;
       context.fill();
+      for (let i = 0; i < 6; i++) circle(outer * (0.86 + i * 0.022), 'rgba(0,0,0,0.13)', 1);
+      circle(outer * 0.994, '#c9a35b', Math.max(1.5, outer * 0.012));
 
-      // Жёлоб для шарика
-      context.beginPath();
-      context.arc(0, 0, trackOuter, 0, TAU);
-      context.arc(0, 0, trackInner, 0, TAU, true);
-      context.fillStyle = '#17121f';
-      context.fill();
+      // Жёлоб для шарика — полированное тёмное дерево
+      const track = context.createRadialGradient(0, 0, trackInner, 0, 0, trackOuter);
+      track.addColorStop(0, '#0d0a07');
+      track.addColorStop(0.55, '#2c1e12');
+      track.addColorStop(1, '#100b06');
+      ring(trackOuter, trackInner, track);
+      circle(trackInner, '#b8924a', Math.max(1, outer * 0.008));
 
       // Дефлекторы (ромбы) — неподвижны относительно корпуса
       for (let i = 0; i < 8; i++) {
@@ -141,21 +171,27 @@ const RouletteWheel = (() => {
         context.lineTo(d, 0);
         context.lineTo(0, d * 0.6);
         context.closePath();
-        context.fillStyle = '#cdb27a';
+        const brass = context.createLinearGradient(-d, -d, d, d);
+        brass.addColorStop(0, '#f3dc9c');
+        brass.addColorStop(1, '#8c6a2c');
+        context.fillStyle = brass;
         context.fill();
-        context.strokeStyle = '#7a5f2e';
+        context.strokeStyle = '#5e4519';
         context.lineWidth = 1;
         context.stroke();
         context.restore();
       }
 
-      // Вращающаяся часть: карманы, перегородки, цифры
+      // Вращающаяся часть: кольцо чисел, карманы, перегородки, ступица
       context.save();
       context.rotate(this.wheelAngle);
 
+      const cone = context.createRadialGradient(0, 0, hub, 0, 0, rimOuter);
+      cone.addColorStop(0, '#120b06');
+      cone.addColorStop(1, '#2e1d0f');
       context.beginPath();
       context.arc(0, 0, rimOuter, 0, TAU);
-      context.fillStyle = '#241a2e';
+      context.fillStyle = cone;
       context.fill();
 
       for (let i = 0; i < this.order.length; i++) {
@@ -163,27 +199,26 @@ const RouletteWheel = (() => {
         const middle = i * this.sector - Math.PI / 2; // 0 — вверх
         const from = middle - this.sector / 2;
         const to = middle + this.sector / 2;
+        const color = COLORS[ROULETTE_MATH.colorOf(number)];
 
+        // Кольцо с числом
         context.beginPath();
-        context.arc(0, 0, pocketOuter, from, to);
-        context.arc(0, 0, pocketInner, to, from, true);
+        context.arc(0, 0, numberOuter, from, to);
+        context.arc(0, 0, pocketOuter, to, from, true);
         context.closePath();
-        const color = ROULETTE_MATH.colorOf(number);
-        context.fillStyle = COLORS[color];
+        context.fillStyle = color;
+        context.fill();
+        const sheen = context.createRadialGradient(0, 0, pocketOuter, 0, 0, numberOuter);
+        sheen.addColorStop(0, 'rgba(0,0,0,0.25)');
+        sheen.addColorStop(0.6, 'rgba(255,255,255,0.08)');
+        sheen.addColorStop(1, 'rgba(0,0,0,0.2)');
+        context.fillStyle = sheen;
         context.fill();
 
-        // Тень в глубине кармана — так видно, что это углубление
-        const shade = context.createRadialGradient(0, 0, pocketInner, 0, 0, pocketOuter);
-        shade.addColorStop(0, 'rgba(0,0,0,0.45)');
-        shade.addColorStop(1, 'rgba(255,255,255,0.06)');
-        context.fillStyle = shade;
-        context.fill();
-
-        // Карман, на который стоит ставка игрока, обведён латунью — пока
-        // колесо крутится, видно, где «твои» числа.
+        // Число, на которое стоит ставка, обведено латунью — видно, пока колесо крутится.
         if (this.marks.has(number)) {
           context.save();
-          context.strokeStyle = '#ecd194';
+          context.strokeStyle = '#ffe9a8';
           context.lineWidth = Math.max(2, outer * 0.018);
           context.shadowColor = 'rgba(236, 209, 148, 0.9)';
           context.shadowBlur = outer * 0.05;
@@ -191,64 +226,106 @@ const RouletteWheel = (() => {
           context.restore();
         }
 
+        // Карман — того же цвета, но глубже и темнее
+        context.beginPath();
+        context.arc(0, 0, pocketOuter, from, to);
+        context.arc(0, 0, pocketInner, to, from, true);
+        context.closePath();
+        context.fillStyle = color;
+        context.fill();
+        const depth = context.createRadialGradient(0, 0, pocketInner, 0, 0, pocketOuter);
+        depth.addColorStop(0, 'rgba(0,0,0,0.62)');
+        depth.addColorStop(0.55, 'rgba(0,0,0,0.38)');
+        depth.addColorStop(1, 'rgba(0,0,0,0.18)');
+        context.fillStyle = depth;
+        context.fill();
+
         // Цифра
         context.save();
         context.rotate(middle);
-        context.translate((pocketOuter + pocketInner) / 2 + outer * 0.06, 0);
+        context.translate((numberOuter + pocketOuter) / 2, 0);
         context.rotate(Math.PI / 2);
-        context.fillStyle = '#f7f3ff';
-        context.font = `700 ${Math.max(10, outer * 0.08)}px "Old Standard", Georgia, serif`;
+        context.fillStyle = '#fbf6ea';
+        context.font = `700 ${Math.max(10, outer * 0.078)}px "Old Standard", Georgia, serif`;
         context.textAlign = 'center';
         context.textBaseline = 'middle';
-        context.fillText(String(number), 0, 0);
+        context.fillText(String(number), 0, 1);
         context.restore();
       }
 
-      // Перегородки между карманами
+      // Латунные канты колец
+      circle(numberOuter, '#c9a35b', Math.max(1, outer * 0.01));
+      circle(pocketOuter, 'rgba(216, 200, 160, 0.85)', Math.max(1, outer * 0.007));
+      circle(pocketInner, '#a8843f', Math.max(1.5, outer * 0.012));
+
+      // Перегородки между карманами — металл с бликом
       for (let i = 0; i < this.order.length; i++) {
         const edge = i * this.sector - Math.PI / 2 - this.sector / 2;
         context.save();
         context.rotate(edge);
-        const gradient = context.createLinearGradient(pocketInner, 0, pocketOuter, 0);
-        gradient.addColorStop(0, '#8f8aa0');
-        gradient.addColorStop(0.5, COLORS.fret);
-        gradient.addColorStop(1, '#9a94ab');
-        context.strokeStyle = gradient;
-        context.lineWidth = Math.max(1.5, outer * 0.012);
+        const fret = context.createLinearGradient(pocketInner, 0, pocketOuter, 0);
+        fret.addColorStop(0, '#8f8aa0');
+        fret.addColorStop(0.5, '#f1ecfa');
+        fret.addColorStop(1, '#9a94ab');
+        context.strokeStyle = fret;
+        context.lineWidth = Math.max(1.5, outer * 0.013);
         context.lineCap = 'round';
         context.beginPath();
         context.moveTo(pocketInner, 0);
-        context.lineTo(pocketOuter + outer * 0.01, 0);
+        context.lineTo(numberOuter, 0);
         context.stroke();
         context.restore();
       }
 
-      // Ступица с крестовиной
-      const hubGradient = context.createRadialGradient(-hub * 0.3, -hub * 0.3, hub * 0.1, 0, 0, hub);
-      hubGradient.addColorStop(0, '#f4d98c');
-      hubGradient.addColorStop(0.6, '#c69a45');
-      hubGradient.addColorStop(1, '#6d4f1e');
+      // Ступица — конус с крестовиной и шарами на концах
+      const hubGradient = context.createRadialGradient(-hub * 0.35, -hub * 0.35, hub * 0.05, 0, 0, hub);
+      hubGradient.addColorStop(0, '#fbe6a8');
+      hubGradient.addColorStop(0.5, '#c99a45');
+      hubGradient.addColorStop(1, '#5e4218');
       context.beginPath();
       context.arc(0, 0, hub, 0, TAU);
       context.fillStyle = hubGradient;
       context.fill();
+      circle(hub, '#3e2b10', Math.max(1, outer * 0.008));
 
-      context.strokeStyle = 'rgba(255,255,255,0.35)';
-      context.lineWidth = Math.max(2, outer * 0.02);
       for (let i = 0; i < 4; i++) {
-        const angle = (i / 4) * TAU;
+        const angle = (i / 4) * TAU + Math.PI / 4;
+        const x = Math.cos(angle) * hub * 0.82;
+        const y = Math.sin(angle) * hub * 0.82;
+        context.strokeStyle = '#e8d29a';
+        context.lineWidth = Math.max(2, outer * 0.024);
+        context.lineCap = 'round';
         context.beginPath();
-        context.moveTo(Math.cos(angle) * hub * 0.15, Math.sin(angle) * hub * 0.15);
-        context.lineTo(Math.cos(angle) * hub * 0.92, Math.sin(angle) * hub * 0.92);
+        context.moveTo(0, 0);
+        context.lineTo(x, y);
         context.stroke();
+        const knob = context.createRadialGradient(x - outer * 0.01, y - outer * 0.01, 0, x, y, outer * 0.032);
+        knob.addColorStop(0, '#fff6d6');
+        knob.addColorStop(1, '#a37b32');
+        context.beginPath();
+        context.arc(x, y, outer * 0.032, 0, TAU);
+        context.fillStyle = knob;
+        context.fill();
       }
-
+      const cap = context.createRadialGradient(-outer * 0.015, -outer * 0.015, 0, 0, 0, hub * 0.24);
+      cap.addColorStop(0, '#fffbe8');
+      cap.addColorStop(1, '#b38a3d');
       context.beginPath();
       context.arc(0, 0, hub * 0.22, 0, TAU);
-      context.fillStyle = '#f7e6b5';
+      context.fillStyle = cap;
       context.fill();
 
       context.restore(); // конец вращающейся части
+
+      // Блик от лампы над столом — неподвижный, колесо крутится под ним
+      const glare = context.createRadialGradient(-outer * 0.38, -outer * 0.5, outer * 0.02, -outer * 0.2, -outer * 0.3, outer * 0.95);
+      glare.addColorStop(0, 'rgba(255, 248, 225, 0.2)');
+      glare.addColorStop(0.5, 'rgba(255, 248, 225, 0.05)');
+      glare.addColorStop(1, 'rgba(255, 248, 225, 0)');
+      context.beginPath();
+      context.arc(0, 0, outer, 0, TAU);
+      context.fillStyle = glare;
+      context.fill();
 
       // Шарик
       if (this.ballVisible) {
@@ -257,7 +334,7 @@ const RouletteWheel = (() => {
         const y = Math.sin(this.ballAngle - Math.PI / 2) * radius;
         const hop = this.ballHop || 0;
         // На скачке шарик ближе к камере: крупнее, а тень отстаёт и бледнеет.
-        const ballSize = Math.max(6, outer * 0.052) * (1 + 0.45 * hop);
+        const ballSize = Math.max(6, outer * 0.05) * (1 + 0.45 * hop);
 
         // След на большой скорости — шарик «смазан» по ходу движения.
         for (let i = 0; i < this.trail.length; i++) {
@@ -271,19 +348,24 @@ const RouletteWheel = (() => {
         }
 
         context.beginPath();
-        context.arc(x + ballSize * 0.2 * hop, y + ballSize * (0.35 + 0.9 * hop), ballSize * 0.9, 0, TAU);
-        context.fillStyle = `rgba(0,0,0,${0.45 - 0.25 * hop})`;
+        context.arc(x + ballSize * 0.25 * (1 + hop), y + ballSize * (0.4 + 1.1 * hop), ballSize * 0.95, 0, TAU);
+        context.fillStyle = `rgba(0,0,0,${0.5 - 0.28 * hop})`;
         context.fill();
 
         const ballGradient = context.createRadialGradient(
-          x - ballSize * 0.35, y - ballSize * 0.35, ballSize * 0.1, x, y, ballSize
+          x - ballSize * 0.35, y - ballSize * 0.4, ballSize * 0.08, x, y, ballSize
         );
         ballGradient.addColorStop(0, '#ffffff');
-        ballGradient.addColorStop(0.6, '#e6e2ef');
-        ballGradient.addColorStop(1, '#a8a2b8');
+        ballGradient.addColorStop(0.55, '#ece8f2');
+        ballGradient.addColorStop(1, '#9f99ad');
         context.beginPath();
         context.arc(x, y, ballSize, 0, TAU);
         context.fillStyle = ballGradient;
+        context.fill();
+        // Отражение лампы на шарике
+        context.beginPath();
+        context.arc(x - ballSize * 0.32, y - ballSize * 0.38, ballSize * 0.22, 0, TAU);
+        context.fillStyle = 'rgba(255,255,255,0.9)';
         context.fill();
       }
 
