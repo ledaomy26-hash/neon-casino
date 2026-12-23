@@ -783,7 +783,7 @@ main {
 .bet-panel {
   display: grid;
   grid-template-columns: auto auto;
-  grid-template-areas: 'head head' 'chips tools';
+  grid-template-areas: 'head head' 'chips tools' 'cap cap';
   align-items: center;
   gap: 4px 14px;
 }
@@ -794,6 +794,15 @@ main {
 .bet-unit { font-size: 12px; color: var(--ivory-dim); }
 .chip-rack { grid-area: chips; display: flex; gap: 2px; flex-wrap: nowrap; }
 .bet-tools { grid-area: tools; display: flex; gap: 4px; }
+/* Потолок выигрыша (0,75 % кассы): тихая строка под фишками, красная — когда игра закрыта. */
+.bet-cap {
+  grid-area: cap;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--ivory-faint);
+  font-variant-numeric: tabular-nums;
+}
+.bet-cap.closed { color: var(--loss); }
 
 .chip-btn {
   appearance: none;
@@ -2226,7 +2235,7 @@ main {
   .game-header-note { display: none; }
   .controls { flex-direction: column; align-items: stretch; padding: 10px 12px; gap: 10px; }
   .control-buttons .btn { flex: 1 1 auto; padding: 13px 12px; }
-  .bet-panel { grid-template-columns: 1fr; grid-template-areas: 'head' 'chips' 'tools'; }
+  .bet-panel { grid-template-columns: 1fr; grid-template-areas: 'head' 'chips' 'tools' 'cap'; }
   .chip-rack { overflow-x: auto; padding-bottom: 2px; }
   .chip-token { --size: 38px; }
 

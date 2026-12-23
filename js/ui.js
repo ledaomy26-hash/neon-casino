@@ -367,11 +367,16 @@ const UI = (() => {
 
   /**
    * Общий блок управления ставкой: ряд фишек и кнопки ½, ×2, Макс.
-   * onChange получает новое значение. Возвращает { root, value, set, setEnabled }.
+   * onChange получает новое значение. Возвращает { root, value, set, setEnabled, refreshLimit }.
+   *
+   * options.limit — потолок выигрыша (Limits.panel): функция, отдающая
+   * { max, note, closed }. Строка note видна под панелью, ставка выше max не ставится.
+   * Игра зовёт refreshLimit(), когда меняется то, от чего зависит max (шанс в костях).
    */
   function betPanel(options) {
     const steps = options.steps || [50, 100, 250, 500, 1000, 2500];
     let value = options.initial || steps[1];
+    let enabled = true;
 
     const root = el('div', 'bet-panel');
     const head = el('div', 'bet-head');
@@ -390,7 +395,7 @@ const UI = (() => {
       button.setAttribute('aria-label', `Ставка ${money(step)}`);
       button.appendChild(chip(step));
       button.addEventListener('click', () => {
-        set(step);
+        set(step, true);
         sound.chip();
       });
       chips.appendChild(button);
@@ -406,14 +411,39 @@ const UI = (() => {
     double.title = 'Удвоить ставку';
     max.title = 'Максимальная ставка';
     half.addEventListener('click', () => set(Math.max(10, Math.floor(value / 2))));
-    double.addEventListener('click', () => set(Math.min(Wallet.balance || value * 2, value * 2)));
+    double.addEventListener('click', () => set(Math.min(Wallet.balance || value * 2, value * 2), true));
+    // «Макс» — наибольшее из того, что позволяют баланс и потолок выигрыша.
     max.addEventListener('click', () => set(Math.max(10, Math.min(50000, Wallet.balance))));
     tools.append(half, double, max);
 
     root.append(head, chips, tools);
 
-    function set(next) {
-      value = Math.max(10, Math.round(next));
+    // Строка потолка выигрыша: «Потолок выигрыша 2 250 · ставка до 11».
+    const capLine = el('div', 'bet-cap');
+    capLine.title = 'Чистый выигрыш за один раунд не больше 0,75 % кассы казино';
+    if (options.limit) root.appendChild(capLine);
+
+    function limitInfo() {
+      return options.limit ? options.limit() : null;
+    }
+
+    function renderLimit(info) {
+      if (!info) return;
+      capLine.textContent = info.note;
+      capLine.classList.toggle('closed', !!info.closed);
+    }
+
+    /** Ставка не выше наибольшей по потолку. manual — игрок сам выбрал больше: сказать почему. */
+    function clampToLimit(next, info, manual) {
+      if (!info || info.max == null || info.max < 10 || next <= info.max) return next;
+      if (manual) toast(`Наибольшая ставка сейчас — ${money(info.max)}: выигрыш за раунд не больше 0,75 % кассы`, 'info');
+      return info.max;
+    }
+
+    function set(next, manual) {
+      const info = limitInfo();
+      value = clampToLimit(Math.max(10, Math.round(next)), info, manual);
+      renderLimit(info);
       display.textContent = money(value);
       unit.textContent = currency();
       for (const { button, step } of buttons) {
@@ -424,14 +454,39 @@ const UI = (() => {
       if (options.onChange) options.onChange(value);
     }
 
-    function setEnabled(enabled) {
+    function setEnabled(next) {
+      enabled = !!next;
       root.classList.toggle('disabled', !enabled);
       for (const { button } of buttons) button.disabled = !enabled;
       half.disabled = double.disabled = max.disabled = !enabled;
+      if (enabled) refreshLimit();
+    }
+
+    /*
+      Потолок изменился (касса, шанс). Во время раунда только обновляем строку: ставка
+      уже сделана, а onChange посреди раздачи перерисовал бы сумму на столе.
+    */
+    function refreshLimit() {
+      if (!options.limit) return;
+      const info = limitInfo();
+      if (!enabled) { renderLimit(info); return; }
+      if (clampToLimit(value, info, false) !== value) set(value);
+      else renderLimit(info);
+    }
+
+    // Касса меняется с каждым раундом — строка и наибольшая ставка следуют за ней.
+    // Панель живёт, пока она на экране: ушла с экрана — отписываемся сами.
+    if (options.limit && typeof Limits !== 'undefined') {
+      let seen = false;
+      const unsubscribe = Limits.subscribe(() => {
+        if (root.isConnected) seen = true;
+        else if (seen) { unsubscribe(); return; }
+        refreshLimit();
+      });
     }
 
     set(value);
-    return { root, get value() { return value; }, set, setEnabled };
+    return { root, get value() { return value; }, set, setEnabled, refreshLimit };
   }
 
   /* ---------- штамп итога раунда ---------- */

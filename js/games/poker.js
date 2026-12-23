@@ -81,7 +81,7 @@
 
     const betPanel = UI.betPanel({ initial: 100, label: 'Анте', steps: [50, 100, 250, 500, 1000, 2500], onChange: (value) => {
       if (!round || round.stage === 'done') setSpot(anteSpot, value, true);
-    } });
+    }, limit: Limits.panel('poker') });
 
     const dealButton = el('button', 'btn primary', 'Раздать');
     const callButton = el('button', 'btn action', 'Колл');
@@ -236,6 +236,11 @@
     async function deal() {
       if (busy) return;
       const ante = betPanel.value;
+      const overCap = Limits.problem('poker', { bet: ante });
+      if (overCap) {
+        toast(overCap, 'error');
+        return;
+      }
 
       // Колл стоит ещё две анте: без запаса игрок сможет только спасовать.
       const need = ante * (1 + math.CALL_MULTIPLIER);

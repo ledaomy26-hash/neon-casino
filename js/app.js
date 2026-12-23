@@ -765,6 +765,7 @@
   Engine.detect().then(async () => {
     renderHeader();
     if (Engine.mode === 'server') await Wallet.refresh();
+    if (window.Limits) await Limits.refresh();
     route();
     if (window.Support) Support.start(Engine.mode);
   });

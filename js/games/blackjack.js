@@ -109,7 +109,10 @@
     spot.appendChild(spotLabel);
     playerArea.append(playerHands, spot);
 
-    const betPanel = UI.betPanel({ initial: 100, steps: [50, 100, 250, 500, 1000, 2500], onChange: (value) => updateSpot(value) });
+    const betPanel = UI.betPanel({
+      initial: 100, steps: [50, 100, 250, 500, 1000, 2500], onChange: (value) => updateSpot(value),
+      limit: Limits.panel('blackjack'),
+    });
 
     const dealButton = el('button', 'btn primary', 'Раздать');
     const hitButton = el('button', 'btn action', 'Ещё');
@@ -320,6 +323,11 @@
     async function deal() {
       if (busy) return;
       const bet = betPanel.value;
+      const overCap = Limits.problem('blackjack', { bet });
+      if (overCap) {
+        toast(overCap, 'error');
+        return;
+      }
       if (!Wallet.bet(bet, 'blackjack')) {
         toast(Wallet.refusal('Недостаточно средств на балансе'), 'error');
         return;

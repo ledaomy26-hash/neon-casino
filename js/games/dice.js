@@ -100,7 +100,11 @@
 
     // Панель ставки вызывает onChange ещё при создании — размер ставки приходит
     // аргументом, читать betPanel в этот момент нельзя.
-    const betPanel = UI.betPanel({ initial: 100, steps: [50, 100, 250, 500, 1000, 5000], onChange: (value) => update(value) });
+    // Потолок выигрыша зависит от шанса: чем меньше шанс, тем меньше наибольшая ставка.
+    const betPanel = UI.betPanel({
+      initial: 100, steps: [50, 100, 250, 500, 1000, 5000], onChange: (value) => update(value),
+      limit: Limits.panel('dice', () => ({ target, direction })),
+    });
     const rollButton = el('button', 'btn primary', 'Бросок');
     rollButton.type = 'button';
 
@@ -146,6 +150,7 @@
     slider.addEventListener('input', () => {
       target = Number(slider.value);
       rollMarker.classList.add('hidden');
+      betPanel.refreshLimit();
       update();
     });
 
@@ -157,6 +162,7 @@
       overButton.setAttribute('aria-pressed', next === 'over' ? 'true' : 'false');
       rollMarker.classList.add('hidden');
       sound.click();
+      betPanel.refreshLimit();
       update();
     }
     underButton.addEventListener('click', () => setDirection('under'));
@@ -219,6 +225,11 @@
     async function roll() {
       if (busy || destroyed) return;
       const bet = betPanel.value;
+      const overCap = Limits.problem('dice', { bet, target, direction });
+      if (overCap) {
+        toast(overCap, 'error');
+        return;
+      }
       if (!Wallet.bet(bet, 'dice')) {
         toast(Wallet.refusal('Недостаточно средств на балансе'), 'error');
         return;

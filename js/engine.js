@@ -28,6 +28,8 @@ const Engine = (() => {
 
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || `Ошибка сервера (${response.status})`);
+    // Каждый раунд приносит свежий потолок выигрыша — касса после него уже другая.
+    if (typeof data.maxProfit === 'number' && typeof Limits !== 'undefined') Limits.update(data.maxProfit);
     return data;
   }
 

@@ -153,7 +153,7 @@
     // Панель ставки дёргает onChange уже при создании, поэтому info объявлен выше,
     // а размер ставки приходит аргументом — читать betPanel в этот момент ещё нельзя.
     const info = el('div', 'slot-info');
-    const betPanel = UI.betPanel({ initial: 100, onChange: (value) => updateInfo(value) });
+    const betPanel = UI.betPanel({ initial: 100, onChange: (value) => updateInfo(value), limit: Limits.panel('slots') });
 
     const spinButton = el('button', 'btn primary spin-btn');
     spinButton.type = 'button';
@@ -372,6 +372,12 @@
       const bet = betPanel.value;
       const isFree = freeSpins > 0;
 
+      // Фриспины уже выиграны — потолок проверяется только у платного вращения.
+      const overCap = isFree ? null : Limits.problem('slots', { bet });
+      if (overCap) {
+        toast(overCap, 'error');
+        return;
+      }
       if (!isFree && !Wallet.bet(bet, 'slots')) {
         toast(Wallet.refusal('Недостаточно средств на балансе'), 'error');
         autoLeft = 0;

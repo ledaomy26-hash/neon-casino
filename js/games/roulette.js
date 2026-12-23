@@ -110,7 +110,11 @@
 
     /* ---------- пульт ---------- */
 
-    const betPanel = UI.betPanel({ initial: 100, label: 'Фишка', steps: [25, 50, 100, 250, 500, 1000] });
+    // Первая фишка — наибольшая из 25, 50, 100, которую можно поставить на одно число при текущем
+    // потолке выигрыша: иначе первое же нажатие на число упрётся в отказ.
+    const straightMax = Limits.maxBet('roulette', { type: 'straight' });
+    const firstChip = [25, 50, 100].filter((step) => step <= straightMax).pop() || 25;
+    const betPanel = UI.betPanel({ initial: firstChip, label: 'Фишка', steps: [25, 50, 100, 250, 500, 1000], limit: Limits.panel('roulette') });
 
     const totalLabel = el('div', 'roulette-total', 'На столе: 0');
     const spinButton = el('button', 'btn primary', 'Запустить шарик');
@@ -195,6 +199,17 @@
         toast(Wallet.refusal('Недостаточно средств на балансе'), 'error');
         return;
       }
+      // Потолок считается по всей раскладке: фишка, с которой стол может выиграть больше, не ложится.
+      const next = bets.map((item) => Object.assign({}, item));
+      const same = next.find((item) => keyOf(item) === key);
+      if (same) same.amount += amount;
+      else next.push(Object.assign({ amount }, bet));
+      const overCap = Limits.problem('roulette', { bets: next });
+      if (overCap) {
+        toast(overCap, 'error');
+        return;
+      }
+
       // Новая ставка открывает новый раунд: прошлый итог со стола убираем.
       clearDolly();
       UI.clearStamp(wheelWrap);
@@ -246,6 +261,11 @@
         toast('Недостаточно средств для повтора', 'error');
         return false;
       }
+      const overCap = Limits.problem('roulette', { bets: restored });
+      if (overCap) {
+        toast(overCap, 'error');
+        return false;
+      }
       clearDolly();
       UI.clearStamp(wheelWrap);
       bets = restored;
@@ -259,6 +279,12 @@
     async function spin() {
       if (busy || !bets.length) return;
       const total = totalBet();
+      // Касса могла уменьшиться, пока фишки лежали на столе.
+      const overCap = Limits.problem('roulette', { bets });
+      if (overCap) {
+        toast(overCap, 'error');
+        return;
+      }
       if (!Wallet.bet(total, 'roulette')) {
         toast(Wallet.refusal('Недостаточно средств на балансе'), 'error');
         return;
