@@ -12,7 +12,7 @@
 
 const Limits = (() => {
   const RULES = CASINO_LIMITS;
-  const DEMO_BANK = 300000;   // демо-касса, фишек — пример стартовой кассы
+  const DEMO_BANK = 3000000;  // демо-касса, фишек — как стартовая касса (слово Димона 23.12.2026)
   const MIN_BET = 10;
   let serverCap = null;       // потолок с сервера, рублей
   const listeners = new Set();
