@@ -38,10 +38,21 @@ function Send-StaticFile($context, [string]$path) {
 
   $full = [IO.Path]::GetFullPath([IO.Path]::Combine($root, $relative))
 
-  # Наружу отдаём только файлы сайта: папка server содержит ключи и базу.
-  $serverDir = [IO.Path]::Combine($root, 'server')
-  if (-not $full.StartsWith($root, [StringComparison]::OrdinalIgnoreCase) -or
-      $full.StartsWith($serverDir, [StringComparison]::OrdinalIgnoreCase) -or
+  # Наружу отдаём ТОЛЬКО файлы сайта по списку (как server/index.js): ни server с ключами
+  # и базой, ни .git, ни документов. Регистр букв сравнивается точно — на Windows
+  # «Server» и «server» одна папка, и проверка «не server ли это» обходилась заглавной.
+  $parts = @($relative -split '[\\/]+' | Where-Object { $_ })
+  $publicFiles = @('index.html', 'admin.html', 'style.css', 'manifest.webmanifest', 'sw.js')
+  $publicDirs = @('js', 'fonts', 'sounds', 'icons')
+  # Страницы проверки нужны разработчику на этом компьютере; в открытый режим (-Public) не попадают.
+  if (-not $Public) { $publicFiles += @('_smoke.html', '_mobileview.html') }
+  $allowed = $parts.Count -gt 0 -and -not ($parts | Where-Object { $_.StartsWith('.') -or $_.Contains(':') })
+  if ($allowed) {
+    if ($parts.Count -eq 1) { $allowed = $publicFiles -ccontains $parts[0] }
+    else { $allowed = $publicDirs -ccontains $parts[0] }
+  }
+  if (-not $allowed -or
+      -not $full.StartsWith($root + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase) -or
       -not (Test-Path -LiteralPath $full -PathType Leaf)) {
     $context.Response.StatusCode = 404
     $bytes = [Text.Encoding]::UTF8.GetBytes('Файл не найден')

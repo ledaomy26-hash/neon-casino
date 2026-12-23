@@ -54,7 +54,10 @@
     if (!Array.isArray(bets) || !bets.length) return 'Ставки не сделаны';
     if (bets.length > 40) return 'Слишком много ставок';
     for (const bet of bets) {
-      if (!PAYOUTS[bet.type]) return `Неизвестный тип ставки: ${bet.type}`;
+      // Только собственные типы таблицы: «__proto__», «constructor» и прочие служебные имена не ставка.
+      if (!bet || typeof bet.type !== 'string' || !Object.prototype.hasOwnProperty.call(PAYOUTS, bet.type)) {
+        return 'Неизвестный тип ставки';
+      }
       if (!(bet.amount > 0)) return 'Ставка должна быть больше нуля';
       if (bet.type === 'straight') {
         const value = Number(bet.value);

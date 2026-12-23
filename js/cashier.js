@@ -146,7 +146,8 @@ const Cashier = (() => {
     const box = el('div', 'invoice');
     box.append(el('h4', null, 'Счёт на оплату'));
 
-    if (invoice.payUrl) {
+    // Ссылка на оплату — только защищённая https: иная ссылка от шлюза не открывается вовсе.
+    if (invoice.payUrl && /^https:\/\//i.test(invoice.payUrl)) {
       const link = el('a', 'btn primary', 'Перейти к оплате');
       link.href = invoice.payUrl;
       link.target = '_blank';
