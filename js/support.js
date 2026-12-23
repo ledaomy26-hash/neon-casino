@@ -266,6 +266,8 @@ const SupportChannel = (() => {
     const who = document.createElement('span');
     who.className = 'chat-who';
     who.textContent = mine ? 'Вы' : (names && names[message.author]) || message.author;
+    // Окно оператора: ответ другого оператора подписан его именем, свой — «Вы».
+    if (mine && message.operator && names && names.self && message.operator !== names.self) who.textContent = message.operator;
 
     const text = document.createElement('p');
     text.className = 'chat-text';

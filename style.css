@@ -257,6 +257,15 @@ code { font-family: var(--font-mono); }
 
 .btn.ghost { background: transparent; }
 .btn.small { padding: 7px 12px; font-size: 13px; }
+/* Необратимое (заблокировать, отклонить, самоисключение) — красная обводка, не заливка. */
+.btn.danger { background: transparent; border-color: rgba(229, 85, 93, 0.6); color: #f3a3a7; }
+/* Кнопка профиля показывает почту: длинная почта не должна распирать шапку на телефоне. */
+#accountButton .account-label { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 720px) {
+  #accountButton { padding: 8px 10px; }
+  #accountButton .account-label { display: none; }
+}
+.btn.danger:hover:not(:disabled) { background: rgba(229, 85, 93, 0.12); border-color: var(--loss); }
 
 .btn.action { min-width: 108px; }
 .btn.action.hint { border-color: var(--brass); box-shadow: 0 0 0 1px var(--brass) inset; }
@@ -1844,6 +1853,8 @@ main {
   animation: modal-in 0.28s var(--ease-out);
 }
 .modal.wide { width: min(760px, 100%); }
+/* Окно в центрирующем flex-контейнере иначе растягивается до ширины самого широкого поля ввода. */
+.modal { min-width: 0; }
 @keyframes modal-in { from { transform: translateY(12px) scale(0.98); opacity: 0; } to { transform: none; opacity: 1; } }
 
 .modal-header {
@@ -1978,6 +1989,32 @@ main {
 .rg-box h3 { margin: 0; font-family: var(--font-display); font-size: 19px; color: var(--brass-hi); }
 .rg-row { display: grid; grid-template-columns: 1fr minmax(170px, 220px); gap: 12px; align-items: center; font-size: 15px; }
 .rg-row select.text-input { padding: 8px 10px; }
+/* Реальный счёт: лимиты по строкам «Проигрыш за сутки — [сумма] — Сохранить», под ними — сколько использовано. */
+.rg-box > .muted { margin: 0; font-size: 13px; }
+.rg-status { margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid rgba(236, 209, 148, 0.5); color: var(--brass-hi); font-size: 14px; }
+.rg-status.bad { border-color: rgba(229, 85, 93, 0.6); color: #f3a3a7; }
+.rg-limits { display: grid; gap: 8px; }
+.rg-limits h4 { margin: 6px 0 0; font-size: 14px; font-weight: 700; color: var(--ivory); }
+.rg-limits > .muted { margin: 0; font-size: 13px; }
+.rg-limit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, 160px) auto; gap: 4px 10px; align-items: center; font-size: 14px; }
+.rg-limit .text-input { min-width: 0; padding: 8px 10px; font-size: 14px; }
+.rg-limit-label { color: var(--ivory-dim); }
+.rg-limit-note { grid-column: 1 / -1; font-size: 12px; color: var(--ivory-faint); }
+.rg-limit-note:empty { display: none; }
+.link-btn {
+  appearance: none;
+  justify-self: start;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--brass-hi);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  text-decoration: underline;
+  text-decoration-color: rgba(236, 209, 148, 0.4);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
 .reality p { font-size: 16px; }
 
 @media (max-width: 1100px) {
@@ -1987,7 +2024,9 @@ main {
 @media (max-width: 720px) {
   .club-grid { grid-template-columns: 1fr; }
   .fortune { grid-template-columns: 1fr; }
-  .rg-row { grid-template-columns: 1fr; gap: 4px; }
+  .rg-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .rg-limit { grid-template-columns: minmax(0, 1fr) auto; }
+  .rg-limit-label { grid-column: 1 / -1; }
 }
 
 /* ---------- правила игр ---------- */
@@ -2541,7 +2580,7 @@ main {
 
 .ops [hidden] { display: none !important; }
 /* Окно оператора — рабочий стол на весь экран: прокручиваются список и переписка, а не страница. */
-body.ops { height: 100dvh; overflow: hidden; }
+body.ops { height: 100dvh; overflow: hidden; --ops-tabs: 46px; }
 .ops .brand { text-decoration: none; }
 .ops-top .topbar-right { gap: 14px; }
 .ops-unread {
@@ -2565,7 +2604,7 @@ body.ops { height: 100dvh; overflow: hidden; }
 .ops-desk {
   display: grid;
   grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
-  height: calc(100dvh - var(--top));
+  height: calc(100dvh - var(--top) - var(--ops-tabs));
 }
 
 .ops-list {
@@ -2691,7 +2730,7 @@ body.ops { height: 100dvh; overflow: hidden; }
 
 @media (max-width: 720px) {
   .ops-sound span { display: none; }
-  .ops-desk { grid-template-columns: 1fr; height: calc(100dvh - var(--top)); }
+  .ops-desk { grid-template-columns: 1fr; height: calc(100dvh - var(--top) - var(--ops-tabs)); }
   .ops-list { border-right: 0; }
   body.ops-reading .ops-list { display: none; }
   body:not(.ops-reading) .ops-thread { display: none; }
@@ -2699,4 +2738,229 @@ body.ops { height: 100dvh; overflow: hidden; }
   .ops-thread-head { padding: 10px 12px; }
   .ops-form .btn { padding: 0 14px; }
   .ops-login-form { grid-template-columns: 1fr; }
+}
+
+/* ---------- окно оператора: разделы (выводы, пополнения, игроки, касса, статистика…) ---------- */
+
+.ops-whoami { font-size: 13px; color: var(--ivory-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+
+/* Вкладки — полоса под шапкой, на телефоне листается пальцем. */
+.ops-tabs {
+  display: flex;
+  gap: 2px;
+  height: var(--ops-tabs);
+  padding: 0 clamp(8px, 2vw, 20px);
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid rgba(201, 163, 91, 0.22);
+  background: rgba(17, 26, 21, 0.85);
+}
+.ops-tabs::-webkit-scrollbar { display: none; }
+.ops-tab {
+  appearance: none;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--ivory-dim);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ops-tab:hover { color: var(--ivory); }
+.ops-tab.active { color: var(--brass-hi); border-bottom-color: var(--brass); }
+.ops-tab:focus-visible { outline: 2px solid var(--brass); outline-offset: -4px; }
+.ops-tab-badge {
+  min-width: 20px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--brass-hi);
+  color: #1b1306;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.ops-pages { height: calc(100dvh - var(--top) - var(--ops-tabs)); overflow-y: auto; overscroll-behavior: contain; }
+.ops-page { width: min(1080px, 100%); margin: 0 auto; padding: 22px clamp(14px, 3vw, 32px) calc(40px + env(safe-area-inset-bottom)); display: grid; gap: 16px; }
+.ops-page > div { display: grid; gap: 16px; }
+.ops-demo-wide { width: min(1080px, calc(100% - 28px)); margin: 14px auto 0; }
+
+.ops-page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
+.ops-page-head h1 { margin: 0; font-family: var(--font-display); font-size: clamp(24px, 3vw, 32px); overflow-wrap: anywhere; }
+.ops-page-head p { margin: 4px 0 0; max-width: 70ch; font-size: 14px; }
+.ops-page .ops-filter { padding: 0; flex-wrap: wrap; }
+.ops-page .ops-filter-btn { flex: 0 0 auto; padding-left: 16px; padding-right: 16px; }
+.ops-note { margin: 0; font-size: 13px; }
+.ops-back-link { justify-self: start; }
+
+.ops-empty {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding: 26px 22px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  color: var(--ivory-dim);
+}
+.ops-empty strong { color: var(--ivory); font-family: var(--font-display); font-size: 20px; }
+.ops-empty p { margin: 0; font-size: 14px; }
+
+.ops-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ivory-dim);
+  white-space: nowrap;
+}
+.ops-chip.wait { border-color: rgba(236, 209, 148, 0.55); color: var(--brass-hi); }
+.ops-chip.good { border-color: rgba(62, 208, 143, 0.5); color: #8fe3bd; }
+.ops-chip.bad { border-color: rgba(229, 85, 93, 0.55); color: #f3a3a7; }
+.ops-chip.demo { border-style: dashed; border-color: rgba(117, 102, 240, 0.8); color: #c9c2ff; }
+.ops-chips { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+
+/* Заявка или счёт — чек на стойке кассы. */
+.ops-cards { display: grid; gap: 12px; }
+.ops-card {
+  display: grid;
+  gap: 8px;
+  padding: 16px 18px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--cage);
+}
+.ops-card.pending { border-color: rgba(201, 163, 91, 0.4); box-shadow: inset 3px 0 0 var(--brass); }
+.ops-card-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ops-amount { font-family: var(--font-mono); font-size: 24px; color: var(--ivory); font-variant-numeric: tabular-nums; }
+.ops-card-meta, .ops-card-player, .ops-card-note, .ops-card-hint { margin: 0; font-size: 13px; line-height: 1.5; }
+.ops-card-meta { color: var(--ivory-faint); }
+.ops-card-player { color: var(--ivory-dim); }
+.ops-card-note { color: var(--ivory-dim); font-style: italic; }
+.ops-card-hint { color: var(--ivory-faint); }
+.ops-link {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--brass-hi);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgba(236, 209, 148, 0.4);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.ops-address { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ops-address code {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #0c120f;
+  border: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ivory);
+  overflow-wrap: anywhere;
+}
+.ops-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ops-ask-host:empty { display: none; }
+.ops-ask { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
+.ops-ask .text-input { padding: 9px 12px; font-size: 14px; }
+
+.ops-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; max-width: 560px; }
+
+/* Строки списков: игроки, операторы, журнал. */
+.ops-rows { display: grid; gap: 6px; }
+.ops-row {
+  appearance: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 14px;
+  align-items: center;
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--cage);
+  color: var(--ivory);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  text-align: left;
+}
+button.ops-row { cursor: pointer; }
+button.ops-row:hover { background: var(--cage-2); border-color: var(--line-strong); }
+.ops-row.revoked { opacity: 0.55; }
+.ops-row-main { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ops-row-side { display: inline-flex; align-items: center; gap: 8px; justify-self: end; flex-wrap: wrap; justify-content: flex-end; }
+.ops-row-meta { grid-column: 1 / -1; font-size: 12px; color: var(--ivory-faint); overflow-wrap: anywhere; }
+.ops-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* Карточка игрока: блоки «ключ — значение». */
+.ops-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.ops-box {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 16px 18px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--cage);
+}
+.ops-box h2 { margin: 0 0 4px; font-family: var(--font-display); font-size: 19px; }
+.ops-box > p { margin: 0; }
+.ops-kv { display: flex; justify-content: space-between; gap: 14px; font-size: 14px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.ops-kv:last-child { border-bottom: 0; }
+.ops-kv-label { color: var(--ivory-dim); }
+.ops-kv-value { text-align: right; font-variant-numeric: tabular-nums; }
+.ops-kv strong.ops-kv-value { color: var(--brass-hi); }
+.ops-inline { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ops-inline .text-input { flex: 1 1 180px; width: auto; padding: 9px 12px; font-size: 14px; }
+.ops-key { border-color: rgba(201, 163, 91, 0.5); }
+
+/* Касса и статистика: плитки с главными цифрами. */
+.ops-tiles { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.ops-tile {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--cage);
+}
+.ops-tile.big { border-color: rgba(201, 163, 91, 0.45); background: linear-gradient(180deg, rgba(201, 163, 91, 0.08), transparent 70%), var(--cage); }
+.ops-tile-label { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ivory-faint); }
+.ops-tile-value { font-family: var(--font-mono); font-size: 22px; color: var(--ivory); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ops-tile.big .ops-tile-value { color: var(--brass-hi); font-size: 26px; }
+.ops-tile-note { font-size: 12px; color: var(--ivory-faint); line-height: 1.4; }
+
+.ops-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.ops-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ops-table th, .ops-table td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.ops-table th { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ivory-faint); background: var(--cage); }
+.ops-table tr:last-child td { border-bottom: 0; }
+.ops-table .num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.ops-table .minus { color: var(--loss); }
+
+@media (max-width: 720px) {
+  .ops-whoami { display: none; }
+  .ops-page { padding-top: 16px; }
+  .ops-ask { grid-template-columns: 1fr 1fr; }
+  .ops-ask .text-input { grid-column: 1 / -1; }
+  .ops-row { grid-template-columns: 1fr; }
+  .ops-row-side { justify-self: start; justify-content: flex-start; }
+  .ops-kv { flex-direction: column; gap: 2px; }
+  .ops-kv-value { text-align: left; }
+  .ops-amount { font-size: 22px; }
 }

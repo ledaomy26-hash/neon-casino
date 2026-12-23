@@ -13,17 +13,18 @@
 </head>
 <body class="ops">
   <!--
-    Окно оператора (23.12.2026): первая часть админки — переписка с игроками.
-    Позже сюда же встанут разделы «Выводы», «Пополнения», «Игроки», «Отчёты»
-    (на сервере для них уже есть адреса /api/admin/…).
-    С сервером вход по ключу ADMIN_TOKEN из server/.env; без сервера — демо:
-    переписка из этого же браузера (вкладка с сайтом рядом).
+    Окно оператора (23.12.2026): поддержка, выводы, пополнения, игроки, касса, статистика,
+    операторы и журнал действий. Разделы видны по роли ключа (server/operators.js).
+    С сервером вход по ключу владельца (ADMIN_TOKEN) или по ключу, который он выдал;
+    без сервера — демо: касса и статистика этого браузера, заявки и игроки — примеры.
   -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5.5 5h13A1.5 1.5 0 0 1 20 6.5v8.5a1.5 1.5 0 0 1-1.5 1.5H11l-4.5 3.5v-3.5h-1A1.5 1.5 0 0 1 4 15V6.5A1.5 1.5 0 0 1 5.5 5z"/><path d="M8 9.5h8M8 12.5h5"/></symbol>
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h12.5"/><path d="m12.5 6.5 5.5 5.5-5.5 5.5"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5.5 12.5 4 4 9-9.5"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5v-2A1.5 1.5 0 0 0 14 5H6.5A1.5 1.5 0 0 0 5 6.5V14a1.5 1.5 0 0 0 1.5 1.5h2"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M19 5v4h-4"/></symbol>
   </svg>
 
   <header class="topbar ops-top">
@@ -39,23 +40,36 @@
       </span>
     </a>
     <div class="topbar-right">
+      <span class="ops-whoami" id="opsWhoAmI" hidden></span>
       <span class="ops-unread" id="opsUnread" hidden></span>
       <label class="toggle-row ops-sound"><input type="checkbox" id="opsSound"><span>Звук о новых</span></label>
       <button class="btn ghost small" id="opsLogout" type="button" hidden>Выйти</button>
     </div>
   </header>
 
+  <nav class="ops-tabs" id="opsTabs" aria-label="Разделы" hidden></nav>
+
   <main class="ops-main">
     <section class="panel ops-login" id="opsLogin" hidden>
       <h1>Вход оператора</h1>
-      <p class="muted">Ключ — значение <code>ADMIN_TOKEN</code> из <code>server/.env</code> на сервере. Ключ хранится
-        только в этой вкладке и стирается, когда её закрывают.</p>
+      <p class="muted">Владелец входит ключом <code>ADMIN_TOKEN</code> из <code>server/.env</code>, операторы — ключом,
+        который выдал владелец в разделе «Операторы». Ключ хранится только в этой вкладке и стирается, когда её закрывают.</p>
       <form id="opsLoginForm" class="ops-login-form">
         <label class="visually-hidden" for="opsToken">Ключ оператора</label>
         <input class="text-input" id="opsToken" type="password" autocomplete="current-password" placeholder="Ключ оператора" required>
         <button class="btn primary" type="submit">Войти</button>
       </form>
       <p class="ops-login-status" id="opsLoginStatus" role="alert"></p>
+    </section>
+
+    <section class="ops-pages" id="opsPages" hidden>
+      <div class="ops-demo ops-demo-wide" id="opsPagesDemo" hidden>
+        <p><strong>Демо без сервера.</strong> Касса и статистика — настоящие цифры демо-игры этого браузера. Заявки,
+          счета и игроки с адресом @example.com — <strong>примеры</strong>, чтобы было видно работу оператора. На сервере
+          здесь будут настоящие игроки и деньги.</p>
+        <button class="btn ghost small" id="opsDemoAll" type="button">Начать демо заново</button>
+      </div>
+      <div class="ops-page" id="opsPage"></div>
     </section>
 
     <section class="ops-desk" id="opsDesk" hidden>
@@ -102,8 +116,10 @@
     </section>
   </main>
 
+  <script src="js/games/limits.js"></script>
   <script src="js/support-bot.js"></script>
   <script src="js/support.js"></script>
+  <script src="js/admin-api.js"></script>
   <script src="js/admin.js"></script>
 </body>
 </html>

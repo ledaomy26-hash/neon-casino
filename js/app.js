@@ -71,7 +71,15 @@
     modeBadge.textContent = server ? 'Реальный счёт' : 'Демо';
     modeBadge.className = `mode-badge ${server ? 'real' : 'demo'}`;
     accountButton.hidden = !server;
-    accountButton.textContent = Engine.session ? Engine.session.user.email : 'Войти';
+    // Значок и подпись: на узком телефоне остаётся один значок, почта не распирает шапку.
+    const accountText = Engine.session ? Engine.session.user.email : 'Войти';
+    accountButton.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>';
+    const accountLabel = document.createElement('span');
+    accountLabel.className = 'account-label';
+    accountLabel.textContent = accountText;
+    accountButton.appendChild(accountLabel);
+    accountButton.title = Engine.session ? `Профиль: ${accountText}` : 'Войти';
+    accountButton.setAttribute('aria-label', accountButton.title);
   }
 
   /* ---------- роутинг ---------- */
@@ -80,6 +88,7 @@
     const hash = location.hash.replace(/^#\/?/, '');
     const [screen, param] = hash.split('/');
     if (screen === 'game' && GAMES.includes(param)) showGame(param);
+    else if (screen === 'reset' && param) { showLobby(); showReset(param); }
     else showLobby();
   }
 
@@ -662,11 +671,89 @@
 
     const row = el('div', 'control-buttons');
     row.append(login, register);
-    body.append(email, password, row, status,
+    const forgot = el('button', 'link-btn', 'Забыли пароль?');
+    forgot.type = 'button';
+    forgot.addEventListener('click', () => showForgot(email.value.trim()));
+    body.append(email, password, row, forgot, status,
       el('p', 'muted', 'Играя на реальные деньги, вы подтверждаете совершеннолетие ' +
         'и согласие с правилами площадки.'));
 
     Modal.show('Вход в казино', body);
+  }
+
+  /* ---------- восстановление пароля ---------- */
+
+  function showForgot(prefill) {
+    const body = el('div', 'auth-box');
+    body.appendChild(el('p', null, 'Пришлём на почту ссылку, по которой можно задать новый пароль.'));
+    const email = el('input', 'text-input');
+    email.type = 'email';
+    email.placeholder = 'Электронная почта';
+    email.setAttribute('aria-label', 'Электронная почта');
+    email.value = prefill || '';
+    const status = el('p', 'muted', '');
+    const send = el('button', 'btn primary', 'Прислать ссылку');
+    send.type = 'button';
+    send.addEventListener('click', async () => {
+      send.disabled = true;
+      status.textContent = 'Отправляем…';
+      try {
+        const data = await Engine.api('/auth/forgot', { method: 'POST', body: JSON.stringify({ email: email.value.trim() }) });
+        status.textContent = `Если такой аккаунт есть, письмо со ссылкой уже в пути. Ссылка действует ${data.minutes || 30} минут. ` +
+          'Не пришло за 5 минут — загляните в «Спам» или напишите в поддержку.';
+      } catch (error) {
+        send.disabled = false;
+        status.textContent = error.message;
+      }
+    });
+    const back = el('button', 'link-btn', 'Вспомнил пароль — войти');
+    back.type = 'button';
+    back.addEventListener('click', showAuth);
+    body.append(email, send, status, back);
+    Modal.show('Новый пароль', body);
+  }
+
+  /** Страница из письма: #/reset/<ключ ссылки>. */
+  function showReset(token) {
+    const body = el('div', 'auth-box');
+    if (Engine.mode !== 'server') {
+      body.appendChild(el('p', null, 'Восстановление пароля работает на сайте с сервером. В демо входить не нужно.'));
+      Modal.show('Новый пароль', body);
+      return;
+    }
+    const first = el('input', 'text-input');
+    first.type = 'password';
+    first.autocomplete = 'new-password';
+    first.placeholder = 'Новый пароль (минимум 8 символов)';
+    first.setAttribute('aria-label', 'Новый пароль');
+    const second = el('input', 'text-input');
+    second.type = 'password';
+    second.autocomplete = 'new-password';
+    second.placeholder = 'Ещё раз';
+    second.setAttribute('aria-label', 'Новый пароль ещё раз');
+    const status = el('p', 'muted', '');
+    const save = el('button', 'btn primary', 'Сохранить и войти');
+    save.type = 'button';
+    save.addEventListener('click', async () => {
+      if (first.value.length < 8) { status.textContent = 'Пароль — не короче 8 символов'; return; }
+      if (first.value !== second.value) { status.textContent = 'Пароли не совпадают'; return; }
+      save.disabled = true;
+      status.textContent = 'Сохраняем…';
+      try {
+        const data = await Engine.api('/auth/reset', { method: 'POST', body: JSON.stringify({ token, password: first.value }) });
+        saveSession({ token: data.token, user: data.user });
+        await Wallet.refresh();
+        renderHeader();
+        Modal.close();
+        history.replaceState(null, '', '#/');
+        toast('Пароль изменён, вы вошли. На других устройствах войдите заново.', 'success');
+      } catch (error) {
+        save.disabled = false;
+        status.textContent = error.message;
+      }
+    });
+    body.append(el('p', null, 'Придумайте новый пароль. После сохранения на других устройствах аккаунт выйдет.'), first, second, save, status);
+    Modal.show('Новый пароль', body);
   }
 
   function showAccount() {
@@ -714,6 +801,8 @@
     }
 
     if (Engine.mode === 'local' && window.Club) body.appendChild(Club.settingsSection());
+    // Реальный счёт: лимиты, пауза и самоисключение хранит и соблюдает сервер.
+    if (Engine.mode === 'server' && window.Responsible) body.appendChild(Responsible.section());
 
     body.appendChild(el('p', 'muted', 'Азартные игры не способ заработка. Играйте на суммы, ' +
       'потеря которых для вас безболезненна.'));

@@ -259,6 +259,13 @@ const Club = (() => {
   };
 
   function sessionStats() {
+    // На реальном счёте ставки и выигрыши сессии — из ленты раундов этой страницы (Wallet).
+    if (typeof Engine !== 'undefined' && Engine.mode === 'server') {
+      const items = (Wallet.snapshot().history || []).filter((item) => item.at >= session.started);
+      const realBet = items.reduce((sum, item) => sum + (item.bet || 0), 0);
+      const realWin = items.reduce((sum, item) => sum + (item.win || 0), 0);
+      return { minutes: Math.floor((Date.now() - session.started) / 60000), bet: realBet, win: realWin, net: realWin - realBet };
+    }
     const bet = Store.state.totalBet - session.bet;
     const win = Store.state.totalWin - session.win;
     return { minutes: Math.floor((Date.now() - session.started) / 60000), bet, win, net: win - bet };
@@ -289,14 +296,20 @@ const Club = (() => {
     const body = el('div', 'reality');
     body.append(
       el('p', null, `Вы играете ${stats.minutes} мин.`),
-      el('p', null, `За это время поставлено ${money(stats.bet)}, выиграно ${money(stats.win)}. Итог: ${stats.net >= 0 ? '+' : '−'}${money(Math.abs(stats.net))} фишек.`),
+      el('p', null, `За это время поставлено ${money(stats.bet)}, выиграно ${money(stats.win)}. Итог: ${stats.net >= 0 ? '+' : '−'}${money(Math.abs(stats.net))} ${UI.currency()}.`),
     );
     const row = el('div', 'control-buttons');
     const go = el('button', 'btn primary', 'Продолжить');
     const rest = el('button', 'btn ghost', 'Пауза 15 мин');
     go.type = rest.type = 'button';
     go.addEventListener('click', () => Modal.close());
-    rest.addEventListener('click', () => pause(15));
+    // На реальном счёте пауза ставится на сервере — иначе она жила бы только в этом браузере.
+    rest.addEventListener('click', () => {
+      if (Engine.mode !== 'server') { pause(15); return; }
+      Engine.api('/responsible/pause', { method: 'POST', body: JSON.stringify({ minutes: 15 }) })
+        .then(() => { Modal.close(); toast('Пауза 15 мин включена', 'success'); location.hash = '#/'; })
+        .catch((error) => toast(error.message, 'error'));
+    });
     row.append(go, rest);
     body.appendChild(row);
     Modal.show('Напоминание о времени', body);
@@ -312,6 +325,21 @@ const Club = (() => {
       if (!document.querySelector('.modal-overlay')) remind();
     }
   }, 20000);
+
+  /** Напоминание о времени игры — и в демо, и на реальном счёте (хранится в этом браузере). */
+  function reminderRow() {
+    const row = el('label', 'rg-row');
+    const input = el('select', 'text-input');
+    for (const [value, text] of [[0, 'не напоминать'], [30, 'каждые 30 минут'], [60, 'каждый час']]) {
+      const option = el('option', null, text);
+      option.value = String(value);
+      if (Number(Store.state.club.remindMinutes) === value) option.selected = true;
+      input.appendChild(option);
+    }
+    input.addEventListener('change', () => Store.updateClub((club) => { club.remindMinutes = Number(input.value); }));
+    row.append(el('span', null, 'Напоминать о времени'), input);
+    return row;
+  }
 
   /** Блок «Ответственная игра» в настройках. */
   function settingsSection() {
@@ -464,7 +492,7 @@ const Club = (() => {
     }
   });
 
-  return { LEVELS, WHEEL, level, cashbackDue, claimCashback, giftsDue, claimGifts, todaysTasks, claimTask, openWheel, blockReason, settingsSection, lobbySection, sessionStats };
+  return { LEVELS, WHEEL, level, cashbackDue, claimCashback, giftsDue, claimGifts, todaysTasks, claimTask, openWheel, blockReason, settingsSection, lobbySection, sessionStats, reminderRow };
 })();
 
 if (typeof window !== 'undefined') window.Club = Club;

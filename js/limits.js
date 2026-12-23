@@ -12,17 +12,29 @@
 
 const Limits = (() => {
   const RULES = CASINO_LIMITS;
-  const DEMO_BANK = 3000000;  // демо-касса, фишек — как стартовая касса (слово Димона 23.12.2026)
+  const DEMO_BANK = RULES.DEMO_BANKROLL;  // демо-касса, фишек — как стартовая касса (js/games/limits.js)
   const MIN_BET = 10;
   let serverCap = null;       // потолок с сервера, рублей
   const listeners = new Set();
 
   const isServer = () => Engine.mode === 'server';
 
+  // Демо-окно оператора (admin.html) может положить в кассу или забрать из неё — сдвиг хранится там же.
+  const OPS_DEMO_KEY = 'casino.ops.demo.v1';
+
+  function demoOffset() {
+    try {
+      const data = JSON.parse(localStorage.getItem(OPS_DEMO_KEY) || '{}');
+      return Number(data.bankOffset) || 0;
+    } catch (error) {
+      return 0;
+    }
+  }
+
   /** Касса демо: стартовая плюс всё, что игрок проиграл в этом браузере, минус выигранное. */
   function bankroll() {
     const state = Store.state;
-    return Math.max(0, DEMO_BANK + (state.totalBet || 0) - (state.totalWin || 0));
+    return Math.max(0, DEMO_BANK + demoOffset() + (state.totalBet || 0) - (state.totalWin || 0));
   }
 
   /** Потолок чистого выигрыша за раунд: фишек в демо, рублей на сервере. */
@@ -109,7 +121,10 @@ const Limits = (() => {
   // Демо: касса меняется с каждым раундом — вместе с ней и наибольшая ставка.
   if (typeof Store !== 'undefined') Store.subscribe(() => { if (!isServer()) emit(); });
 
-  return { DEMO_BANK, MIN_BET, bankroll, cap, maxBet, problem, info, panel, update, refresh, subscribe };
+  // Касса поменялась в демо-окне оператора в соседней вкладке — потолок здесь меняется сразу.
+  window.addEventListener('storage', (event) => { if (event.key === OPS_DEMO_KEY && !isServer()) emit(); });
+
+  return { DEMO_BANK, MIN_BET, OPS_DEMO_KEY, bankroll, cap, maxBet, problem, info, panel, update, refresh, subscribe };
 })();
 
 if (typeof window !== 'undefined') window.Limits = Limits;

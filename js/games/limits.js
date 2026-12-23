@@ -27,6 +27,8 @@
   const SLOTS_PROFIT = 203.2;      // ставок чистыми, наибольшее за раунд
   const BLACKJACK_PROFIT = 4;
   const POKER_PROFIT = 102;
+  // Стартовая касса демо, фишек — как у настоящего сервера (слово Димона 23.12.2026: 3 000 000).
+  const DEMO_BANKROLL = 3000000;
 
   const GAMES = ['slots', 'roulette', 'blackjack', 'dice', 'poker'];
 
@@ -121,7 +123,7 @@
   }
 
   root.CASINO_LIMITS = {
-    SHARE, SLOTS_PROFIT, BLACKJACK_PROFIT, POKER_PROFIT, GAMES,
+    SHARE, SLOTS_PROFIT, BLACKJACK_PROFIT, POKER_PROFIT, GAMES, DEMO_BANKROLL,
     maxProfit, profitOf, maxBet, refusal,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
