@@ -10,7 +10,8 @@
              на витрине, и ничего не подделывается: ответы пишет человек, а не скрипт.
 
   Сообщение: { id, author: 'player' | 'admin' | 'system' | 'bot', text, at }.
-  Автор bot зарезервирован под робота с шаблонами — его пока нет.
+  Робот поддержки (js/support-bot.js) отвечает на частые вопросы; не узнал вопрос или
+  тема требует человека — обращение «ждёт оператора», и робот в нём молчит до «Решено».
 */
 
 const SupportChannel = (() => {
@@ -48,6 +49,10 @@ const SupportChannel = (() => {
     return message;
   }
 
+  function info(thread) {
+    return { id: thread.id, status: thread.status, operator: !!thread.needsOperator };
+  }
+
   function after(list, id) {
     const since = Number(id) || 0;
     return (since ? list.filter((item) => item.id > since) : list.slice(-200)).map((item) => Object.assign({}, item));
@@ -60,7 +65,7 @@ const SupportChannel = (() => {
       const thread = readLocal().threads[LOCAL_THREAD];
       if (!thread) return Promise.resolve({ thread: null, messages: [], unread: 0 });
       const unread = thread.messages.filter((m) => m.author !== 'player' && m.id > thread.playerSeenId).length;
-      return Promise.resolve({ thread: { id: thread.id, status: thread.status }, messages: after(thread.messages, afterId), unread });
+      return Promise.resolve({ thread: info(thread), messages: after(thread.messages, afterId), unread });
     },
 
     playerSend(text) {
@@ -74,8 +79,18 @@ const SupportChannel = (() => {
       const message = localPush(data, thread, 'player', body);
       thread.status = 'open';
       thread.playerSeenId = message.id;
+      // Робот отвечает, только пока разговор не передан оператору (как на сервере).
+      const replies = [];
+      const bot = typeof SUPPORT_BOT !== 'undefined' ? SUPPORT_BOT : null;
+      if (!thread.needsOperator && bot) {
+        const reply = bot.answer(body, { mode: 'local' });
+        const botMessage = localPush(data, thread, 'bot', reply.text);
+        replies.push(botMessage);
+        thread.playerSeenId = botMessage.id;
+        if (reply.escalate) thread.needsOperator = true;
+      }
       writeLocal(data);
-      return Promise.resolve({ thread: { id: thread.id, status: thread.status }, message });
+      return Promise.resolve({ thread: info(thread), message, replies });
     },
 
     playerSeen(lastId) {
@@ -93,15 +108,20 @@ const SupportChannel = (() => {
       let unreadTotal = 0;
       const threads = Object.values(data.threads)
         .filter((thread) => status === 'all' || !status || thread.status === status)
-        .sort((a, b) => b.updatedAt - a.updatedAt)
+        .sort((a, b) => (Number(!!b.needsOperator && b.status === 'open') - Number(!!a.needsOperator && a.status === 'open'))
+          || b.updatedAt - a.updatedAt)
         .map((thread) => {
-          const unread = thread.messages.filter((m) => m.author === 'player' && m.id > thread.adminSeenId).length;
+          // Новым для оператора считается только то, что ждёт его, а не то, на что ответил робот.
+          const unread = thread.needsOperator
+            ? thread.messages.filter((m) => m.author === 'player' && m.id > thread.adminSeenId).length
+            : 0;
           unreadTotal += unread;
           const last = thread.messages[thread.messages.length - 1] || null;
           return {
             id: thread.id,
             who: { kind: 'guest', name: 'Гость (этот браузер)' },
             status: thread.status,
+            operator: !!thread.needsOperator,
             updatedAt: thread.updatedAt,
             createdAt: thread.createdAt,
             unread,
@@ -121,7 +141,7 @@ const SupportChannel = (() => {
         writeLocal(data);
       }
       return Promise.resolve({
-        thread: { id: thread.id, status: thread.status, who: { kind: 'guest', name: 'Гость (этот браузер)' }, createdAt: thread.createdAt, updatedAt: thread.updatedAt },
+        thread: Object.assign(info(thread), { who: { kind: 'guest', name: 'Гость (этот браузер)' }, createdAt: thread.createdAt, updatedAt: thread.updatedAt }),
         messages,
       });
     },
@@ -133,6 +153,7 @@ const SupportChannel = (() => {
       if (!thread) return Promise.reject(new Error('Обращение не найдено'));
       const message = localPush(data, thread, 'admin', body);
       thread.adminSeenId = message.id;
+      thread.needsOperator = true; // оператор вступил — робот замолкает
       writeLocal(data);
       return Promise.resolve({ message });
     },
@@ -143,6 +164,7 @@ const SupportChannel = (() => {
       if (!thread) return Promise.reject(new Error('Обращение не найдено'));
       if (thread.status !== status) {
         thread.status = status;
+        thread.needsOperator = status !== 'closed'; // «Решено» возвращает разговор роботу
         const note = status === 'closed'
           ? 'Оператор отметил вопрос решённым. Если что-то ещё — просто напишите сюда.'
           : 'Оператор снова открыл обращение.';
@@ -150,7 +172,7 @@ const SupportChannel = (() => {
         thread.adminSeenId = message.id;
         writeLocal(data);
       }
-      return Promise.resolve({ thread: { id: thread.id, status: thread.status } });
+      return Promise.resolve({ thread: info(thread) });
     },
 
     reset() {
@@ -266,7 +288,8 @@ if (typeof window !== 'undefined') window.SupportChannel = SupportChannel;
 /* ========== окно поддержки игрока ========== */
 
 const Support = (() => {
-  const NAMES = { admin: 'Поддержка', bot: 'Робот поддержки', player: 'Игрок' };
+  const NAMES = { admin: 'Оператор', bot: 'Робот поддержки', player: 'Игрок' };
+  const CALL_TEXT = 'Позовите, пожалуйста, оператора';
   const POLL_OPEN = 4000;
   const POLL_IDLE = 20000;
 
@@ -297,7 +320,9 @@ const Support = (() => {
       <header class="support-head">
         <div class="support-head-text">
           <h2 id="supportTitle">Поддержка</h2>
-          <p class="support-sub">Ответ придёт сюда. Окно можно закрыть и играть дальше: значок загорится, когда ответят.</p>
+          <p class="support-sub">Сначала отвечает робот, на сложное — оператор. Окно можно закрыть и играть дальше:
+            значок загорится, когда ответят.</p>
+          <button class="support-call" type="button">Позвать оператора</button>
         </div>
         <button class="modal-close support-close" type="button" aria-label="Закрыть поддержку">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
@@ -330,6 +355,7 @@ const Support = (() => {
     };
 
     root.querySelector('.support-close').addEventListener('click', close);
+    root.querySelector('.support-call').addEventListener('click', () => send(CALL_TEXT));
     refs.form.addEventListener('submit', (event) => { event.preventDefault(); send(); });
     refs.input.addEventListener('keydown', (event) => {
       // На компьютере Enter отправляет, Shift+Enter — новая строка. На телефоне Enter — новая строка.
@@ -377,8 +403,18 @@ const Support = (() => {
     empty.innerHTML = `
       <svg class="support-empty-mark" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chat"/></svg>
       <p><strong>Чем помочь?</strong></p>
-      <p>Опишите, что случилось: не пришло пополнение, вопрос по выводу, непонятны правила игры.
-         Чем подробнее — тем быстрее ответ.</p>`;
+      <p>Выберите вопрос или напишите свой. Робот ответит сразу, а если не знает ответа — позовёт оператора.</p>
+      <div class="support-quick"></div>`;
+    const quick = empty.querySelector('.support-quick');
+    const list = typeof SUPPORT_BOT !== 'undefined' ? SUPPORT_BOT.QUICK : [];
+    for (const item of list) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'support-chip';
+      chip.textContent = item.label;
+      chip.addEventListener('click', () => send(item.text));
+      quick.appendChild(chip);
+    }
     refs.log.appendChild(empty);
   }
 
@@ -387,6 +423,15 @@ const Support = (() => {
     if (!refs) return;
     refs.error.textContent = text;
     refs.error.hidden = !text;
+  }
+
+  /* «Позвать оператора» не нужна, когда разговор уже у оператора. */
+  function renderCall() {
+    if (!refs) return;
+    const button = refs.root.querySelector('.support-call');
+    const waiting = !!(thread && thread.operator && thread.status === 'open');
+    button.disabled = waiting;
+    button.textContent = waiting ? 'Оператор подключён — ответит здесь' : 'Позвать оператора';
   }
 
   function autosize() {
@@ -438,6 +483,7 @@ const Support = (() => {
   }
 
   let again = false;
+  let holdUntil = 0; // id ответа робота, который сейчас «печатается»
 
   async function refresh() {
     if (busy) { again = true; return; }
@@ -446,7 +492,8 @@ const Support = (() => {
       build();
       const data = await channel.playerFetch(lastId);
       thread = data.thread;
-      append(data.messages || []);
+      append((data.messages || []).filter((m) => !holdUntil || m.id < holdUntil));
+      renderCall();
       unread = data.unread || 0;
       if (isOpen && !document.hidden && unread > 0) {
         await channel.playerSeen(lastId);
@@ -468,18 +515,50 @@ const Support = (() => {
     timer = setTimeout(refresh, delay);
   }
 
-  async function send() {
-    const text = refs.input.value;
+  /* Робот «печатает» мгновенный ответ полсекунды — иначе он выскакивает раньше, чем читается вопрос. */
+  function typing(on) {
+    let dots = refs.log.querySelector('.chat-typing');
+    if (on && !dots) {
+      dots = document.createElement('div');
+      dots.className = 'chat-typing';
+      dots.setAttribute('aria-label', 'Робот печатает');
+      dots.innerHTML = '<span></span><span></span><span></span>';
+      refs.log.appendChild(dots);
+      refs.log.scrollTop = refs.log.scrollHeight;
+    } else if (!on && dots) {
+      dots.remove();
+    }
+  }
+
+  async function send(preset) {
+    const fromInput = typeof preset !== 'string';
+    const text = fromInput ? refs.input.value : preset;
     if (!text.trim() || refs.send.disabled) return;
     refs.send.disabled = true;
     try {
       const data = await channel.playerSend(text);
       thread = data.thread;
       append([data.message]);
-      refs.input.value = '';
-      autosize();
+      if (fromInput) {
+        refs.input.value = '';
+        autosize();
+      }
       refs.log.scrollTop = refs.log.scrollHeight;
       showError('');
+      const replies = data.replies || [];
+      if (replies.length) {
+        // Пока робот «печатает», опрос не должен вставить его ответ раньше времени.
+        const hold = replies[replies.length - 1].id;
+        holdUntil = hold;
+        typing(true);
+        const fast = window.Store && Store.state && Store.state.settings && Store.state.settings.fastMode;
+        await new Promise((resolve) => setTimeout(resolve, fast ? 150 : 650));
+        typing(false);
+        holdUntil = 0;
+        append(replies);
+        refs.log.scrollTop = refs.log.scrollHeight;
+      }
+      renderCall();
     } catch (error) {
       showError(error.message || 'Не отправилось. Проверьте интернет и попробуйте ещё раз');
     } finally {
@@ -552,6 +631,7 @@ const Support = (() => {
     unread = 0;
     refs.log.innerHTML = '';
     renderEmpty();
+    renderCall();
     refresh();
   }
 

@@ -2418,6 +2418,55 @@ main {
 .chat-who { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
 .chat-msg.mine .chat-who { color: #7a6a4c; }
 .chat-msg.theirs .chat-who { color: var(--brass); }
+/* Робот — фиолетовые чернила штампа: его не спутать с живым оператором (латунь). */
+.chat-msg.theirs.from-bot { border-left-color: var(--violet); }
+.chat-msg.theirs.from-bot .chat-who { color: #b3a9ff; }
+
+.chat-typing {
+  align-self: flex-start;
+  display: flex;
+  gap: 5px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border-bottom-left-radius: 4px;
+  background: var(--cage-3);
+  border-left: 3px solid var(--violet);
+}
+.chat-typing span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #b3a9ff;
+  animation: typing-dot 1s ease-in-out infinite;
+}
+.chat-typing span:nth-child(2) { animation-delay: 0.15s; }
+.chat-typing span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes typing-dot { 0%, 100% { opacity: 0.3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+
+.support-quick { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
+.support-chip {
+  padding: 8px 14px;
+  border: 1px solid rgba(201, 163, 91, 0.45);
+  border-radius: 999px;
+  background: var(--cage-2);
+  color: var(--ivory);
+  font: 600 13px var(--font-ui);
+  cursor: pointer;
+}
+.support-chip:hover { background: var(--cage-3); border-color: var(--brass); }
+
+.support-call {
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brass-hi);
+  font: 600 13px var(--font-ui);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.support-call:disabled { color: var(--win); text-decoration: none; cursor: default; }
 .chat-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.45; }
 .chat-time { justify-self: end; font-family: var(--font-mono); font-size: 11px; opacity: 0.65; }
 
@@ -2605,6 +2654,8 @@ body.ops { height: 100dvh; overflow: hidden; }
   color: #b3a9ff;
 }
 .ops-item.closed .ops-item-who { color: var(--ivory-dim); }
+.ops-item-done.bot { color: #b3a9ff; }
+.ops-item.waiting .ops-item-who::after { content: ' · ждёт'; color: var(--brass-hi); font-weight: 600; font-size: 12px; }
 
 .ops-thread { min-height: 0; display: grid; }
 .ops-pick { place-self: center; text-align: center; color: var(--ivory-dim); display: grid; justify-items: center; gap: 4px; padding: 24px; }

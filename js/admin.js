@@ -114,6 +114,7 @@
       if (thread.unread) item.classList.add('unread');
       if (current && current.id === thread.id) item.classList.add('active');
       if (thread.status === 'closed') item.classList.add('closed');
+      if (thread.operator && thread.status === 'open') item.classList.add('waiting');
 
       const head = document.createElement('span');
       head.className = 'ops-item-head';
@@ -128,7 +129,7 @@
       const last = document.createElement('span');
       last.className = 'ops-item-last';
       if (thread.last) {
-        const prefix = thread.last.author === 'admin' ? 'Вы: ' : '';
+        const prefix = thread.last.author === 'admin' ? 'Вы: ' : thread.last.author === 'bot' ? 'Робот: ' : '';
         last.textContent = prefix + thread.last.text.replace(/\s+/g, ' ');
       }
 
@@ -140,10 +141,12 @@
         badge.setAttribute('aria-label', `новых: ${thread.unread}`);
         item.appendChild(badge);
       }
-      if (thread.status === 'closed') {
+      // Метка состояния: решено / ведёт робот (оператор не нужен, пока игрок не позовёт).
+      const state = thread.status === 'closed' ? 'решено' : (!thread.operator ? 'робот' : '');
+      if (state) {
         const done = document.createElement('span');
-        done.className = 'ops-item-done';
-        done.textContent = 'решено';
+        done.className = `ops-item-done${state === 'робот' ? ' bot' : ''}`;
+        done.textContent = state;
         item.appendChild(done);
       }
       item.addEventListener('click', () => openThread(thread));
@@ -173,8 +176,8 @@
   function renderStatus() {
     const closed = current.status === 'closed';
     ui.status.textContent = closed ? 'Открыть снова' : 'Решено';
-    ui.meta.textContent = `${current.who.kind === 'user' ? 'Игрок с аккаунтом' : 'Без аккаунта'} · начато ${SupportChannel.time(current.createdAt)}` +
-      (closed ? ' · решено' : '');
+    const state = closed ? ' · решено' : (current.operator ? ' · ждёт оператора' : ' · ведёт робот (ответьте — и робот замолчит)');
+    ui.meta.textContent = `${current.who.kind === 'user' ? 'Игрок с аккаунтом' : 'Без аккаунта'} · начато ${SupportChannel.time(current.createdAt)}${state}`;
   }
 
   function append(messages) {
@@ -188,7 +191,7 @@
   }
 
   async function openThread(thread) {
-    current = { id: thread.id, status: thread.status, who: thread.who, createdAt: thread.createdAt };
+    current = { id: thread.id, status: thread.status, operator: thread.operator, who: thread.who, createdAt: thread.createdAt };
     lastId = 0;
     ui.log.innerHTML = '';
     ui.pick.hidden = true;
@@ -210,6 +213,7 @@
       const data = await channel.adminThread(id, lastId);
       if (!current || current.id !== id) return;
       current.status = data.thread.status;
+      current.operator = data.thread.operator;
       current.createdAt = data.thread.createdAt;
       renderStatus();
       append(data.messages);
